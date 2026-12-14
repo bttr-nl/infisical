@@ -1,0 +1,141 @@
+name: bttr upstream update
+
+on:
+    schedule:
+        - cron: "0 6 * * 1" # Monday 06:00 UTC
+    workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+    group: bttr-upstream-update
+
+jobs:
+    update:
+        name: Open a PR for the latest upstream release
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            pull-requests: write
+        steps:
+            - name: Checkout main
+              uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4 Nov 14, 2025
+              with:
+                  ref: main
+                  fetch-depth: 0
+                  persist-credentials: true # the script pushes the update branch
+
+            - name: Merge the latest upstream release
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  set -euo pipefail
+
+                  git remote add upstream https://github.com/Infisical/infisical.git
+                  git fetch --quiet --tags upstream
+
+                  tag=$(git tag --list 'v0.*.*' | grep -v -- - | sort -V | tail -n 1)
+                  base=$(git describe --tags --abbrev=0 --match 'v0.*' --exclude '*-*' main)
+                  echo "Upstream: $tag, main is based on: $base"
+                  if [ "$tag" = "$base" ] || [ "$(printf '%s\n' "$base" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
+                      echo "Up to date: upstream $tag is not newer than $base."
+                      exit 0
+                  fi
+
+                  branch="chore/upstream-$tag"
+
+                  close_superseded() {
+                      gh pr list --state open --limit 100 --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"' |
+                          while read -r number head; do
+                              if [[ "$head" == chore/upstream-* && "$head" != "$branch" ]]; then
+                                  gh pr close "$number" --comment "Superseded by $branch."
+                              fi
+                          done
+                  }
+
+                  if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" != 0 ]; then
+                      echo "PR for $branch is already open."
+                      close_superseded
+                      exit 0
+                  fi
+
+                  # A branch without an open PR may belong to a closed PR that holds manual work, so never overwrite it.
+                  if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+                      echo "Branch $branch already exists on origin without an open PR. Delete it or reopen its PR, then rerun."
+                      exit 0
+                  fi
+
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git switch --create "$branch"
+
+                  body="$RUNNER_TEMP/body.md"
+                  {
+                      echo "Upstream release notes: https://github.com/Infisical/infisical/releases/tag/$tag"
+                      echo
+                  } > "$body"
+
+                  draft=()
+                  conflicts=""
+                  # The lease "$branch:" requires the branch to be absent on origin, checked above.
+                  if git merge --no-ff --no-edit "$tag"; then
+                      if ! push_err=$(git push --force-with-lease="$branch:" origin "$branch" 2>&1); then
+                          echo "$push_err" >&2
+                          # GITHUB_TOKEN cannot push commits that change .github/workflows, so fall back to a local merge.
+                          if ! grep -qi 'workflow' <<< "$push_err"; then
+                              exit 1
+                          fi
+                          conflicts="none, but the push was refused (GITHUB_TOKEN may not push changes to .github/workflows)"
+                          git reset --hard main
+                      fi
+                  else
+                      conflicts=$(git diff --name-only --diff-filter=U)
+                      git merge --abort || true
+                      if [ -z "$conflicts" ]; then
+                          conflicts="none: the merge failed without conflicting files, see the workflow log"
+                      fi
+                  fi
+
+                  if [ -n "$conflicts" ]; then
+                      draft=(--draft)
+                      git commit --allow-empty -m "chore: Merge upstream Infisical $tag"
+                      git push --force-with-lease="$branch:" origin "$branch"
+                      cat >> "$body" <<EOF
+                  The merge could not be done in CI. Conflicting files:
+
+                  \`\`\`
+                  $conflicts
+                  \`\`\`
+
+                  Resolve locally:
+
+                  \`\`\`bash
+                  git remote add upstream https://github.com/Infisical/infisical.git # once
+                  git fetch origin
+                  git fetch upstream tag $tag
+                  git switch $branch
+                  git reset --hard origin/main
+                  git merge --no-ff $tag
+                  # resolve the conflicts, then
+                  git commit --no-edit
+                  git push --force-with-lease origin $branch
+                  \`\`\`
+
+                  EOF
+                  fi
+
+                  migrations=$(git diff --name-only --diff-filter=A "$base" "$tag" -- backend/src/db/migrations | sed 's/^/  - /')
+                  cat >> "$body" <<EOF
+                  - [ ] Review the migrations added since $base:
+                  ${migrations:-  - (none)}
+                  - [ ] Run the pending-changes e2e spec
+                  - [ ] Build the image
+                  - [ ] After merging, tag \`$tag-bttr.1\` and push the tag
+
+                  CI does not run on PRs opened with GITHUB_TOKEN: push an empty commit (\`git commit --allow-empty -m "ci: Trigger" && git push\`) or close and reopen this PR to start it.
+                  EOF
+
+                  gh pr create "${draft[@]}" --base main --head "$branch" \
+                      --title "chore: Merge upstream Infisical $tag" --body-file "$body"
+
+                  close_superseded
