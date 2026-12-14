@@ -3,6 +3,14 @@ import axios from "axios";
 import { format } from "date-fns";
 import { GitPullRequestIcon, MoreHorizontal, PencilIcon, Plus, Trash2, XIcon } from "lucide-react";
 
+import { PendingSecretChangeSheet } from "@app/bttr/pending-secret-changes/components/PendingSecretChangeSheet";
+import { PendingValueCell } from "@app/bttr/pending-secret-changes/components/PendingValueCell";
+import {
+  PendingSecretChangeOperation,
+  TPendingSecretChange,
+  useDeletePendingSecretChange,
+  useGetPendingSecretChanges
+} from "@app/bttr/pending-secret-changes/hooks";
 import { createNotification } from "@app/components/notifications";
 import { PageTitle } from "@app/components/PageTitle";
 import {
@@ -39,17 +47,8 @@ import {
 import { Skeleton } from "@app/components/v3/generic/Skeleton";
 import { PageHeader } from "@app/components/v3/platform";
 import { useOrganization, useProject } from "@app/context";
-import {
-  PendingSecretChangeOperation,
-  TPendingSecretChange,
-  useDeletePendingSecretChange,
-  useGetPendingSecretChanges
-} from "@app/hooks/api/pendingSecretChanges";
 import { ProjectType } from "@app/hooks/api/projects/types";
 import { usePopUp } from "@app/hooks/usePopUp";
-
-import { PendingSecretChangeSheet } from "./components/PendingSecretChangeSheet";
-import { PendingValueCell } from "./components/PendingValueCell";
 
 const ROUTE_ID =
   "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/pending-changes";

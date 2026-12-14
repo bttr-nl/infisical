@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, GitPullRequestIcon } from "lucide-react";
 
+import { useGetPendingSecretChanges } from "@app/bttr/pending-secret-changes/hooks";
 import { Alert, AlertTitle } from "@app/components/v3";
 import { useOrganization, useProject } from "@app/context";
-import { useGetPendingSecretChanges } from "@app/hooks/api/pendingSecretChanges";
 import { ProjectVersion } from "@app/hooks/api/projects/types";
 
 const MAX_KEYS = 5;

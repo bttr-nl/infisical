@@ -10,14 +10,12 @@
 
 ## Waar de module staat
 
-- Backend service: `backend/src/services/pending-secret-change/`
-- Router: `backend/src/server/routes/v1/pending-secret-change-router.ts`
-- Migratie: `backend/src/db/migrations/20261210120000_pending-secret-changes.ts`
-- Schema: `backend/src/db/schemas/pending-secret-changes.ts`
-- Frontend-pagina: `frontend/src/pages/secret-manager/PendingSecretChangesPage/`
-- Redirect: `frontend/src/pages/redirects/pending-secret-change-redirect.tsx`
-- Hooks: `frontend/src/hooks/api/pendingSecretChanges/`
-- E2e-test: `backend/e2e-test/routes/v1/pending-secret-changes.spec.ts` met helpers in `backend/e2e-test/testUtils/pending-secret-changes.ts`. Draaien:
+Fork-bestanden staan in eigen mappen, zoals upstream dat met `ee/` doet:
+
+- Backend: `backend/src/bttr/pending-secret-change/` (service, DAL, router, schema en de knex-tabeltypes)
+- Migratie: `backend/src/db/migrations/20261210120000_pending-secret-changes.ts` (knex leest alleen die map)
+- Frontend: `frontend/src/bttr/pending-secret-changes/` met `pages/` (pagina en redirect), `components/` en `hooks/`
+- E2e-test: `backend/e2e-test/bttr/pending-secret-changes.spec.ts` met helpers in `pending-secret-changes-utils.ts` ernaast. Draaien:
   ```bash
   make test-api-e2e SPEC=pending-secret-changes
   ```
@@ -25,6 +23,8 @@
 Autorisatie: klaarzetten, wijzigen en verwijderen vraagt Edit op het secret; apply vraagt van de aanroeper (de deploy-identity) alleen leesrechten (Describe Secret en Read Value).
 Apply schrijft elke wijziging met de huidige rechten van wie hem het laatst klaarzette (Create/Edit of Delete); heeft die ze niet meer, dan faalt de hele apply met 403 en wordt niets geschreven.
 Het audit log toont bij apply de aanroeper (de deploy-identity) als actor, omdat de metadata van upstream's audit-events vastligt; wie de wijziging klaarzette staat in de serverlog en in de versiegeschiedenis van het secret.
+
+`npm run generate:schema` schrijft het schema van de tabel naar `backend/src/db/schemas/pending-secret-changes.ts`. Verplaats dat bestand daarna over `backend/src/bttr/pending-secret-change/pending-secret-change-schema.ts` en zet de import van `./models` terug op `@app/db/schemas/models`.
 
 Wijzigingen in upstream-bestanden (hier ontstaan de merge-conflicten):
 
@@ -34,7 +34,7 @@ Wijzigingen in upstream-bestanden (hier ontstaan de merge-conflicten):
 - `frontend/src/pages/secret-manager/OverviewPage/OverviewPage.tsx` (banner met pending changes boven de secrets-tabel: een import en een JSX-regel, gemarkeerd met `// bttr: pending secret changes`)
 - `frontend/src/routeTree.gen.ts`, gegenereerd: los conflicten hierin niet met de hand op. Neem een van beide kanten en laat de TanStack Router Vite-plugin het bestand opnieuw genereren met `npm run build` of `npm run dev` in `frontend/`, en commit het resultaat.
 
-Een PR die de module wijzigt heeft in de beschrijving een regel die begint met `No counterpart:` plus de reden op dezelfde regel nodig, anders faalt upstream's `check-v3-v4-parity.yml` (de v3/v4-pariteitscheck).
+Een PR die bestanden onder `frontend/src/pages/`, `components/`, `views/` of `hooks/api/` raakt (ook verwijderen of verplaatsen) heeft in de beschrijving een regel die begint met `No counterpart:` plus de reden op dezelfde regel nodig, anders faalt upstream's `check-v3-v4-parity.yml` (de v3/v4-pariteitscheck). Wijzigingen alleen onder `frontend/src/bttr/` slaat die check over.
 
 ## Release
 

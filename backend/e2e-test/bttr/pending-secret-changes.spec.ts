@@ -3,6 +3,8 @@ import { ProjectMembershipRole, SecretFolderRole } from "@app/db/schemas";
 import { createAwsAppConnection } from "e2e-test/testUtils/app-connections";
 import { createIsolatedOrgAndProject } from "e2e-test/testUtils/fixtures";
 import { addIdentityToProject, createIdentityActor, grantIdentityFolderAccess } from "e2e-test/testUtils/identities";
+import { createSecretV2, getSecretByNameV2, getSecretsV2 } from "e2e-test/testUtils/secrets";
+
 import {
   applyPendingChanges,
   createPendingChange,
@@ -12,8 +14,7 @@ import {
   removeIdentityFromProject,
   setIdentityProjectRole,
   updatePendingChange
-} from "e2e-test/testUtils/pending-secret-changes";
-import { createSecretV2, getSecretByNameV2, getSecretsV2 } from "e2e-test/testUtils/secrets";
+} from "./pending-secret-changes-utils";
 
 const environment = "prod";
 const secretPath = "/";

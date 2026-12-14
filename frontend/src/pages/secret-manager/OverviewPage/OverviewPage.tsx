@@ -42,6 +42,7 @@ import {
 import picomatch from "picomatch";
 import { twMerge } from "tailwind-merge";
 
+import { PendingChangesBanner } from "@app/bttr/pending-secret-changes/components/PendingChangesBanner"; // bttr: pending secret changes
 import {
   CreateHoneyTokenModal,
   DeleteHoneyTokenModal,
@@ -244,7 +245,6 @@ import {
 import { analytics, AnalyticsEvent, FolderAccessSheetSource } from "@app/lib/analytics";
 import { OverviewFlowProperties, OverviewScopeProperties } from "@app/lib/analytics/events";
 import { AddShareSecretModal } from "@app/pages/organization/SecretSharingPage/components/ShareSecret/AddShareSecretModal";
-import { PendingChangesBanner } from "@app/pages/secret-manager/PendingSecretChangesPage/components/PendingChangesBanner"; // bttr: pending secret changes
 import { RequestAccessModal } from "@app/pages/secret-manager/SecretApprovalsPage/components/AccessApprovalRequest/components/RequestAccessModal";
 import { AddEnvironmentModal } from "@app/pages/secret-manager/SettingsPage/components/EnvironmentSection/AddEnvironmentModal";
 

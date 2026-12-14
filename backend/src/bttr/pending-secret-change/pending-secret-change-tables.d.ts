@@ -4,7 +4,7 @@ import {
   TPendingSecretChanges,
   TPendingSecretChangesInsert,
   TPendingSecretChangesUpdate
-} from "@app/db/schemas/pending-secret-changes";
+} from "./pending-secret-change-schema";
 
 // Fork-only table, registered here instead of @types/knex.d.ts so upstream merges stay clean.
 declare module "knex/types/tables" {

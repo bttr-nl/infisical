@@ -2,6 +2,10 @@ import { useState } from "react";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 
 import {
+  PendingSecretChangeOperation,
+  TPendingSecretChange
+} from "@app/bttr/pending-secret-changes/hooks";
+import {
   CopyButton,
   IconButton,
   SecretInput,
@@ -9,10 +13,6 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@app/components/v3";
-import {
-  PendingSecretChangeOperation,
-  TPendingSecretChange
-} from "@app/hooks/api/pendingSecretChanges";
 
 export const PendingValueCell = ({ change }: { change: TPendingSecretChange }) => {
   const [isVisible, setIsVisible] = useState(false);

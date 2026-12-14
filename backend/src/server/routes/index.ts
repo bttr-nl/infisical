@@ -3,6 +3,9 @@ import type { FastifyCookieOptions } from "@fastify/cookie";
 import cookie from "@fastify/cookie";
 import { Knex } from "knex";
 
+import { pendingSecretChangeDALFactory } from "@app/bttr/pending-secret-change/pending-secret-change-dal";
+import { registerPendingSecretChangeRouter } from "@app/bttr/pending-secret-change/pending-secret-change-router";
+import { pendingSecretChangeServiceFactory } from "@app/bttr/pending-secret-change/pending-secret-change-service";
 import { TDomains } from "@app/domains/domains";
 import { secretAccessApprovalPolicyDALFactory } from "@app/ee/services/access-approval-policy/access-approval-policy-dal";
 import { secretAccessApprovalPolicyServiceFactory } from "@app/ee/services/access-approval-policy/access-approval-policy-service";
@@ -234,7 +237,6 @@ import { workerHeartbeatFactory } from "@app/lib/worker-heartbeat/worker-heartbe
 import { TQueueServiceFactory } from "@app/queue";
 import { registerSecretScanningV2Webhooks } from "@app/server/plugins/secret-scanner-v2";
 import { registerApiRoutes } from "@app/server/routes/api-routes";
-import { registerPendingSecretChangeRouter } from "@app/server/routes/v1/pending-secret-change-router";
 import { accessTokenQueueServiceFactory } from "@app/services/access-token-queue/access-token-queue";
 import { accountRecoveryServiceFactory } from "@app/services/account-recovery/account-recovery-service";
 import { additionalPrivilegeDALFactory } from "@app/services/additional-privilege/additional-privilege-dal";
@@ -489,8 +491,6 @@ import { orgDALFactory } from "@app/services/org/org-dal";
 import { orgDeletionServiceFactory } from "@app/services/org/org-deletion-service";
 import { orgInviteQuotaFactory } from "@app/services/org/org-invite-quota";
 import { orgServiceFactory } from "@app/services/org/org-service";
-import { pendingSecretChangeDALFactory } from "@app/services/pending-secret-change/pending-secret-change-dal";
-import { pendingSecretChangeServiceFactory } from "@app/services/pending-secret-change/pending-secret-change-service";
 import { pkiAlertChannelDALFactory } from "@app/services/pki-alert-v2/pki-alert-channel-dal";
 import { pkiAlertHistoryDALFactory } from "@app/services/pki-alert-v2/pki-alert-history-dal";
 import { pkiAlertV2DALFactory } from "@app/services/pki-alert-v2/pki-alert-v2-dal";

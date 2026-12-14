@@ -1,7 +1,6 @@
 import { AxiosError } from "axios";
 
 import { ProjectVersion, SecretType, TableName } from "@app/db/schemas";
-import { TPendingSecretChanges } from "@app/db/schemas/pending-secret-changes";
 import type { TActorContext } from "@app/domains/lib/actor-context";
 import { PermissionDeniedError } from "@app/domains/lib/errors";
 import { TInstanceConfigService } from "@app/domains/platform/instance-config-core/ce/module";
@@ -22,16 +21,20 @@ import { BadRequestError, ConflictError, ForbiddenRequestError, NotFoundError } 
 import { hasPostgresErrorCode } from "@app/lib/errors/postgres";
 import { canonicalizeSecretPath } from "@app/lib/fn";
 import { logger } from "@app/lib/logger";
+import { AppConnection } from "@app/services/app-connection/app-connection-enums";
+import { TAppConnectionServiceFactory } from "@app/services/app-connection/app-connection-service";
+import {
+  makePaginatedGitHubRequest,
+  sanitizeGitHubAxiosError,
+  TGitHubConnection
+} from "@app/services/app-connection/github";
+import { TProjectDALFactory } from "@app/services/project/project-dal";
+import { TSecretFolderDALFactory } from "@app/services/secret-folder/secret-folder-dal";
+import { TSecretV2BridgeDALFactory } from "@app/services/secret-v2-bridge/secret-v2-bridge-dal";
+import { TSecretV2BridgeServiceFactory } from "@app/services/secret-v2-bridge/secret-v2-bridge-service";
+import { SecretUpdateMode } from "@app/services/secret-v2-bridge/secret-v2-bridge-types";
+import { TSecretQueueFactory } from "@app/services/secret/secret-queue";
 
-import { AppConnection } from "../app-connection/app-connection-enums";
-import { TAppConnectionServiceFactory } from "../app-connection/app-connection-service";
-import { makePaginatedGitHubRequest, sanitizeGitHubAxiosError, TGitHubConnection } from "../app-connection/github";
-import { TProjectDALFactory } from "../project/project-dal";
-import { TSecretFolderDALFactory } from "../secret-folder/secret-folder-dal";
-import { TSecretV2BridgeDALFactory } from "../secret-v2-bridge/secret-v2-bridge-dal";
-import { TSecretV2BridgeServiceFactory } from "../secret-v2-bridge/secret-v2-bridge-service";
-import { SecretUpdateMode } from "../secret-v2-bridge/secret-v2-bridge-types";
-import { TSecretQueueFactory } from "../secret/secret-queue";
 import { PENDING_SECRET_CHANGES_TABLE, TPendingSecretChangeDALFactory } from "./pending-secret-change-dal";
 import {
   assertValueMatchesOperation,
@@ -42,6 +45,7 @@ import {
   TGitHubPullRequest,
   toOpenPullRequests
 } from "./pending-secret-change-fns";
+import { TPendingSecretChanges } from "./pending-secret-change-schema";
 import {
   PendingSecretChangeOperation,
   TApplyPendingSecretChangesDTO,

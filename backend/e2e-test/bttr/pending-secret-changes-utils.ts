@@ -1,4 +1,4 @@
-import { request } from "./request";
+import { request } from "e2e-test/testUtils/request";
 
 export type TPendingChange = {
   id: string;

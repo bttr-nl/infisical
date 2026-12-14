@@ -5,6 +5,15 @@ import { Link } from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { z } from "zod";
 
+import {
+  PendingSecretChangeOperation,
+  TPendingSecretChange,
+  TPendingSecretChangeGitHubPullRequest,
+  useCreatePendingSecretChange,
+  useGetPendingSecretChanges,
+  useListPendingSecretChangeGitHubPullRequests,
+  useUpdatePendingSecretChange
+} from "@app/bttr/pending-secret-changes/hooks";
 import { createNotification } from "@app/components/notifications";
 import {
   Button,
@@ -34,15 +43,6 @@ import { useOrganization, useProject } from "@app/context";
 import { useDebounce, useDiscardChangesGuard, useLocalStorageState } from "@app/hooks";
 import { AppConnection, useListAvailableAppConnections } from "@app/hooks/api/appConnections";
 import { useGitHubConnectionListRepositories } from "@app/hooks/api/appConnections/github";
-import {
-  PendingSecretChangeOperation,
-  TPendingSecretChange,
-  TPendingSecretChangeGitHubPullRequest,
-  useCreatePendingSecretChange,
-  useGetPendingSecretChanges,
-  useListPendingSecretChangeGitHubPullRequests,
-  useUpdatePendingSecretChange
-} from "@app/hooks/api/pendingSecretChanges";
 import { useGetProjectSecrets } from "@app/hooks/api/secrets";
 import { IntegrationsListPageTabs } from "@app/types/integrations";
 

@@ -7,11 +7,9 @@ import { logger } from "@app/lib/logger";
 import { readLimit, writeLimit } from "@app/server/config/rateLimiter";
 import { SecretNameSchema } from "@app/server/lib/schemas";
 import { verifyAuth } from "@app/server/plugins/auth/verify-auth";
-import {
-  MAX_LIST_ROWS,
-  TPendingSecretChangeServiceFactory
-} from "@app/services/pending-secret-change/pending-secret-change-service";
-import { PendingSecretChangeOperation } from "@app/services/pending-secret-change/pending-secret-change-types";
+
+import { MAX_LIST_ROWS, TPendingSecretChangeServiceFactory } from "./pending-secret-change-service";
+import { PendingSecretChangeOperation } from "./pending-secret-change-types";
 
 const MAX_APPLY_IDS = 500;
 const MAX_VALUE_LENGTH = 65_536;
