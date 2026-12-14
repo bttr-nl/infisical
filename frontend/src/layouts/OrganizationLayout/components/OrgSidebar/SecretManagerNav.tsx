@@ -1,4 +1,12 @@
-import { ActivityIcon, Blocks, BookCheck, FileText, Settings, Shield } from "lucide-react";
+import {
+  ActivityIcon,
+  Blocks,
+  BookCheck,
+  FileText,
+  GitPullRequestIcon,
+  Settings,
+  Shield
+} from "lucide-react";
 
 import { ProjectIcon, SidebarCollapsibleGroup } from "@app/components/v3";
 
@@ -44,6 +52,11 @@ export const SecretManagerNav = ({
       icon: BookCheck,
       pathSuffix: "approval",
       badgeCount: pendingRequestsCount || undefined
+    },
+    {
+      label: "Pending Changes",
+      icon: GitPullRequestIcon,
+      pathSuffix: "pending-changes"
     }
   ];
 

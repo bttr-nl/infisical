@@ -244,6 +244,7 @@ import {
 import { analytics, AnalyticsEvent, FolderAccessSheetSource } from "@app/lib/analytics";
 import { OverviewFlowProperties, OverviewScopeProperties } from "@app/lib/analytics/events";
 import { AddShareSecretModal } from "@app/pages/organization/SecretSharingPage/components/ShareSecret/AddShareSecretModal";
+import { PendingChangesBanner } from "@app/pages/secret-manager/PendingSecretChangesPage/components/PendingChangesBanner"; // bttr: pending secret changes
 import { RequestAccessModal } from "@app/pages/secret-manager/SecretApprovalsPage/components/AccessApprovalRequest/components/RequestAccessModal";
 import { AddEnvironmentModal } from "@app/pages/secret-manager/SettingsPage/components/EnvironmentSection/AddEnvironmentModal";
 
@@ -4423,6 +4424,8 @@ const OverviewPageContent = () => {
               </AlertTitle>
             </Alert>
           )}
+          {/* bttr: pending secret changes */}
+          <PendingChangesBanner environment={singleVisibleEnv?.slug} secretPath={secretPath} />
           {isSingleEnvView &&
             hasPathPolicies &&
             // eslint-disable-next-line no-nested-ternary

@@ -25,6 +25,7 @@ const secretManagerRoutes = route("/organizations/$orgId/projects/secret-managem
     route("/overview", "secret-manager/OverviewPage/route.tsx"),
     route("/secrets/$envSlug", "secret-manager/SecretDashboardPage/route.tsx"),
     route("/approval", "secret-manager/SecretApprovalsPage/route.tsx"),
+    route("/pending-changes", "secret-manager/PendingSecretChangesPage/route.tsx"),
     route("/insights", "secret-manager/InsightsPage/route.tsx"),
     route("/settings", "secret-manager/SettingsPage/route.tsx"),
     route("/audit-logs", "project/AuditLogsPage/route-secret-manager.tsx"),
@@ -532,6 +533,7 @@ export const routes = rootRoute("root.tsx", [
         "redirects/github-manifest-callback-redirect.tsx"
       ),
       route("/pam/access", "redirects/pam-access-redirect.tsx"),
+      route("/pending-secret-changes/new", "redirects/pending-secret-change-redirect.tsx"),
       layout("org-layout", "organization/layout.tsx", [
         organizationRoutes,
         route("/organizations/$orgId/secret-manager/$projectId", [
