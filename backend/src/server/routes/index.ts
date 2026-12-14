@@ -234,6 +234,7 @@ import { workerHeartbeatFactory } from "@app/lib/worker-heartbeat/worker-heartbe
 import { TQueueServiceFactory } from "@app/queue";
 import { registerSecretScanningV2Webhooks } from "@app/server/plugins/secret-scanner-v2";
 import { registerApiRoutes } from "@app/server/routes/api-routes";
+import { registerPendingSecretChangeRouter } from "@app/server/routes/v1/pending-secret-change-router";
 import { accessTokenQueueServiceFactory } from "@app/services/access-token-queue/access-token-queue";
 import { accountRecoveryServiceFactory } from "@app/services/account-recovery/account-recovery-service";
 import { additionalPrivilegeDALFactory } from "@app/services/additional-privilege/additional-privilege-dal";
@@ -488,6 +489,8 @@ import { orgDALFactory } from "@app/services/org/org-dal";
 import { orgDeletionServiceFactory } from "@app/services/org/org-deletion-service";
 import { orgInviteQuotaFactory } from "@app/services/org/org-invite-quota";
 import { orgServiceFactory } from "@app/services/org/org-service";
+import { pendingSecretChangeDALFactory } from "@app/services/pending-secret-change/pending-secret-change-dal";
+import { pendingSecretChangeServiceFactory } from "@app/services/pending-secret-change/pending-secret-change-service";
 import { pkiAlertChannelDALFactory } from "@app/services/pki-alert-v2/pki-alert-channel-dal";
 import { pkiAlertHistoryDALFactory } from "@app/services/pki-alert-v2/pki-alert-history-dal";
 import { pkiAlertV2DALFactory } from "@app/services/pki-alert-v2/pki-alert-v2-dal";
@@ -5516,6 +5519,21 @@ export const registerRoutes = async (
     instanceConfigService,
     domains,
     isApiRunModeEnabled: envConfig.isApiRunModeEnabled
+  });
+
+  // bttr: pending secret changes
+  await server.register(registerPendingSecretChangeRouter, {
+    prefix: "/api/v1/pending-secret-changes",
+    service: pendingSecretChangeServiceFactory({
+      pendingSecretChangeDAL: pendingSecretChangeDALFactory(db),
+      secretsPermissionService,
+      kmsDataKeyService,
+      projectDAL,
+      folderDAL,
+      secretV2BridgeDAL,
+      secretV2BridgeService,
+      secretQueueService
+    })
   });
 
   server.addHook("onClose", async () => {
