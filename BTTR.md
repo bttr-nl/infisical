@@ -5,7 +5,7 @@
 ## Branchmodel
 
 - `main` = upstream op een release-tag (`v0.X.Y`) plus onze module.
-- Upstream komt binnen via een merge van de release-tag in `main`, nooit via rebase. Daardoor blijven de upstream-tags bereikbaar vanaf `main` en geeft `git describe --tags --abbrev=0 --match 'v0.*' --exclude '*-*' main` de huidige basis.
+- Upstream komt binnen via een merge van de release-tag in `main`, nooit via rebase. Daardoor blijven de upstream-releases bereikbaar vanaf `main`: de nieuwste upstream-tag die een voorouder van `main` is, is de huidige basis.
 - Upstream-bestanden zo min mogelijk aanpassen. Upstream-workflows in `.github/workflows/` nooit aanpassen; uitzetten gaat via de repo-instellingen (zie onder). Onze eigen workflows beginnen met `bttr-`.
 
 ## Waar de module staat
@@ -21,7 +21,8 @@ Fork-bestanden staan in eigen mappen, zoals upstream dat met `ee/` doet:
   ```
 
 Autorisatie: klaarzetten, wijzigen en verwijderen vraagt Edit op het secret; apply vraagt van de aanroeper (de deploy-identity) alleen leesrechten (Describe Secret en Read Value).
-Apply schrijft elke wijziging met de huidige rechten van wie hem het laatst klaarzette (Create/Edit of Delete); heeft die ze niet meer, dan faalt de hele apply met 403 en wordt niets geschreven.
+Apply schrijft elke wijziging met de huidige rechten van wie hem het laatst klaarzette (Create/Edit of Delete); heeft die ze niet meer, of kan die niet meer inloggen (gebruiker niet geaccepteerd of vergrendeld, of geen actief lidmaatschap van de organisatie; dat laatste geldt ook voor een identity), dan faalt de hele apply met 403 en wordt niets geschreven.
+Op een pad met een secret approval policy werkt de module niet: klaarzetten en apply falen daar met 400, en bij apply wordt niets geschreven.
 Het audit log toont bij apply de aanroeper (de deploy-identity) als actor, omdat de metadata van upstream's audit-events vastligt; wie de wijziging klaarzette staat in de serverlog en in de versiegeschiedenis van het secret.
 
 `npm run generate:schema` schrijft het schema van de tabel naar `backend/src/db/schemas/pending-secret-changes.ts`. Verplaats dat bestand daarna over `backend/src/bttr/pending-secret-change/pending-secret-change-schema.ts` en zet de import van `./models` terug op `@app/db/schemas/models`.
@@ -38,21 +39,23 @@ Een PR die bestanden onder `frontend/src/pages/`, `components/`, `views/` of `ho
 
 ## Release
 
-1. Merge de upstream-PR (zie hieronder) in `main` met "Create a merge commit", nooit squash of rebase. Alleen een merge-commit houdt de upstream-tag bereikbaar vanaf `main`; anders vindt `git describe` de oude basis en opent de workflow elke week opnieuw een PR.
+1. Merge de upstream-PR (zie hieronder) in `main` met "Create a merge commit", nooit squash of rebase. Alleen een merge-commit houdt de upstream-release bereikbaar vanaf `main`; anders vindt de workflow de oude basis en opent hij elke week opnieuw een PR.
 2. Tag `main` als `v<upstream>-bttr.<n>`, bijvoorbeeld `v0.167.23-bttr.1`. Volgnummer `n` begint per upstream-versie bij 1.
    ```bash
    git tag v0.167.23-bttr.1 && git push origin v0.167.23-bttr.1
    ```
-3. `bttr-release-image.yml` bouwt `Dockerfile.standalone-infisical` voor linux/amd64 en pusht `ghcr.io/bttr-nl/infisical:<tag>` en `:latest`. Opnieuw bouwen kan via "Run workflow" met de tag als input.
-4. Deploy het image met die tag.
+3. `bttr-release-image.yml` bouwt `Dockerfile.standalone-infisical` voor linux/amd64 en pusht `ghcr.io/bttr-nl/infisical:<tag>` en `:latest`. Opnieuw bouwen kan via "Run workflow" met de tag als input. De workflow weigert een tag op een commit die niet in `main` zit.
+4. Deploy het image en pin het op de server op digest (`ghcr.io/bttr-nl/infisical@sha256:...`), niet op de tag: een tag kan verplaatst worden.
+
+Stel in de repo-instellingen een tag-ruleset in op `v*-bttr.*` die aanmaken, wijzigen en verwijderen beperkt tot beheerders. De workflow kan dat niet zelf afdwingen.
 
 ## Upstream bijwerken
 
-`bttr-upstream-update.yml` draait elke maandag (06:00 UTC) en handmatig. Is er een nieuwere upstream-release dan de basis van `main`, dan opent hij een PR vanaf `chore/upstream-<tag>`:
+`bttr-upstream-update.yml` draait elke maandag (06:00 UTC) en handmatig. Is er een nieuwere upstream-release dan de basis van `main`, dan opent hij een PR vanaf `chore/upstream-<tag>`. Upstream-tags haalt hij rechtstreeks bij upstream op in een eigen namespace (`refs/upstream-tags/`), los van de tags in de fork, en de PR vermeldt de commit-SHA van de tag:
 
 - Schone merge: een gewone PR met de release notes, de nieuwe migraties en een checklist.
 - Conflicten (of een merge die `.github/workflows` raakt, wat `GITHUB_TOKEN` niet mag pushen): een draft-PR met de bestanden en de commando's om lokaal te mergen.
-- Oudere open `chore/upstream-*` PR's worden gesloten.
+- Oudere open `chore/upstream-*` PR's van de workflow zelf worden gesloten. PR's vanuit een fork of van een andere auteur tellen niet mee en blijven open.
 
 Bestaat `chore/upstream-<tag>` al zonder open PR (bijvoorbeeld van een gesloten PR met handwerk), dan slaat de workflow over in plaats van de branch te overschrijven. Verwijder de branch of heropen de PR.
 
