@@ -1,9 +1,12 @@
-import { ProjectMembershipRole, SecretFolderRole } from "@app/db/schemas";
+import { AccessScope, ProjectMembershipRole, SecretFolderRole, TableName } from "@app/db/schemas";
+import { seedData1 } from "@app/db/seed-data";
 
 import { createAwsAppConnection } from "e2e-test/testUtils/app-connections";
 import { createIsolatedOrgAndProject } from "e2e-test/testUtils/fixtures";
 import { addIdentityToProject, createIdentityActor, grantIdentityFolderAccess } from "e2e-test/testUtils/identities";
+import { createSecretApprovalPolicy } from "e2e-test/testUtils/secret-approval-policies";
 import { createSecretV2, getSecretByNameV2, getSecretsV2 } from "e2e-test/testUtils/secrets";
+import { createProjectMemberUser, deactivateOrgMembership, deleteUsers } from "e2e-test/testUtils/users";
 
 import {
   applyPendingChanges,
@@ -311,6 +314,92 @@ describe("Pending secret changes", () => {
     expect(secrets.secrets).toHaveLength(0);
     const remaining = await listPendingChanges({ authToken, projectId, environment });
     expect(remaining.map((c) => c.key).sort()).toEqual(["BY_ADMIN", "BY_STAGER"]);
+  });
+
+  describe("a stager who can no longer sign in", () => {
+    const createdUserIds: string[] = [];
+    afterEach(async () => {
+      await deleteUsers(createdUserIds.splice(0));
+    });
+
+    const expectRefused = async (ids: string[]) => {
+      const { authToken, projectId } = ctx;
+      const res = await applyPendingChanges({ authToken, ids }).raw();
+      expect(res.statusCode).toBe(403);
+      expect(res.json().message).toContain("/:BY_STAGER");
+      expect(res.json().message).toContain("no longer has write access");
+
+      const secrets = await getSecretsV2({
+        authToken,
+        workspaceId: projectId,
+        environmentSlug: environment,
+        secretPath
+      });
+      expect(secrets.secrets).toHaveLength(0);
+      const remaining = await listPendingChanges({ authToken, projectId, environment });
+      expect(remaining.map((c) => c.key).sort()).toEqual(["BY_ADMIN", "BY_STAGER"]);
+    };
+
+    test.each([
+      [
+        "locked",
+        (stager: { userId: string }) => testDb(TableName.Users).where({ id: stager.userId }).update({ isLocked: true })
+      ],
+      [
+        "deactivated in the org",
+        (stager: { orgMembershipId: string }) =>
+          deactivateOrgMembership({ orgId: ctx.orgId, membershipId: stager.orgMembershipId, authToken: ctx.authToken })
+      ]
+    ])("apply is refused and writes nothing when the user who staged was %s", async (_, disable) => {
+      const { authToken, projectId, orgId } = ctx;
+      const stager = await createProjectMemberUser({ label: "stager", orgId, projectId, createdUserIds });
+      const byAdmin = await stage(authToken, projectId, "BY_ADMIN");
+      const byStager = await stage(stager.token, projectId, "BY_STAGER");
+
+      await disable(stager);
+
+      await expectRefused([byAdmin.id, byStager.id]);
+    });
+
+    test("apply is refused and writes nothing when the identity that staged was deactivated in the org", async () => {
+      const { authToken, projectId, orgId } = ctx;
+      const stager = await identityWithRole(ProjectMembershipRole.Member);
+      const byAdmin = await stage(authToken, projectId, "BY_ADMIN");
+      const byStager = await stage(stager.authToken, projectId, "BY_STAGER");
+
+      // No route in the test plan deactivates an identity's org membership, so the row is written directly.
+      await testDb(TableName.Membership)
+        .where({ scope: AccessScope.Organization, scopeOrgId: orgId, actorIdentityId: stager.identityId })
+        .update({ isActive: false });
+
+      await expectRefused([byAdmin.id, byStager.id]);
+    });
+  });
+
+  test("a path protected by an approval policy refuses staging and apply", async () => {
+    const { authToken, projectId } = ctx;
+    const staged = await stage(authToken, projectId, "PROTECTED");
+    await createSecretApprovalPolicy({
+      projectId,
+      environmentSlug: environment,
+      secretPath,
+      approverUserIds: [seedData1.id],
+      authToken
+    });
+
+    const createRes = await stage(authToken, projectId, "LATER").raw();
+    expect(createRes.statusCode).toBe(400);
+    expect(createRes.json().message).toContain("approval policy");
+
+    const applyRes = await applyPendingChanges({ authToken, ids: [staged.id] }).raw();
+    expect(applyRes.statusCode).toBe(400);
+    expect(applyRes.json().message).toContain("/:PROTECTED");
+    expect(applyRes.json().message).toContain("Nothing was applied");
+
+    const secrets = await getSecretsV2({ authToken, workspaceId: projectId, environmentSlug: environment, secretPath });
+    expect(secrets.secrets).toHaveLength(0);
+    const remaining = await listPendingChanges({ authToken, projectId, environment });
+    expect(remaining.map((c) => c.key)).toEqual(["PROTECTED"]);
   });
 
   test("an actor who may describe but not read secrets gets rows without values", async () => {

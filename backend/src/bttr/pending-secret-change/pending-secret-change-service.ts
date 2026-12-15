@@ -15,6 +15,7 @@ import { SecretReadAccess, TSecretsPermissionService } from "@app/domains/secret
 import { TGatewayPoolServiceFactory } from "@app/ee/services/gateway-pool/gateway-pool-service";
 import { TGatewayV2ServiceFactory } from "@app/ee/services/gateway-v2/gateway-v2-service";
 import { ProjectEvents, TProjectEventPayload } from "@app/ee/services/project-events/project-events-types";
+import { TSecretChangePolicyServiceFactory } from "@app/ee/services/secret-change-policy/secret-change-policy-service";
 import { ActorType } from "@app/lib/auth/actor-types";
 import { DatabaseErrorCode } from "@app/lib/error-codes";
 import { BadRequestError, ConflictError, ForbiddenRequestError, NotFoundError } from "@app/lib/errors";
@@ -77,7 +78,10 @@ export type TGitHubPullRequestDeps = {
 };
 
 // Passed per call by the router, for the same reason as TGitHubPullRequestDeps.
-export type TApplyDeps = { actorContextService: Pick<TActorContextService, "forPrincipal"> };
+export type TPolicyDeps = {
+  secretChangePolicyService: Pick<TSecretChangePolicyServiceFactory, "getSecretApprovalPolicy">;
+};
+export type TApplyDeps = TPolicyDeps & { actorContextService: Pick<TActorContextService, "forPrincipal"> };
 
 export type TPendingSecretChangeServiceFactory = ReturnType<typeof pendingSecretChangeServiceFactory>;
 
@@ -255,17 +259,20 @@ export const pendingSecretChangeServiceFactory = ({
     });
   };
 
-  const create = async ({
-    actor,
-    projectId,
-    environment,
-    secretPath,
-    key,
-    operation,
-    value,
-    repository,
-    prNumber
-  }: TCreatePendingSecretChangeDTO) => {
+  const create = async (
+    {
+      actor,
+      projectId,
+      environment,
+      secretPath,
+      key,
+      operation,
+      value,
+      repository,
+      prNumber
+    }: TCreatePendingSecretChangeDTO,
+    { secretChangePolicyService }: TPolicyDeps
+  ) => {
     assertValueMatchesOperation(operation, value !== undefined);
     await assertV3Project(projectId, actor);
 
@@ -276,6 +283,11 @@ export const pendingSecretChangeServiceFactory = ({
         message: `Folder with path '${secretPath}' in environment '${environment}' not found. Create the folder first.`
       });
     assertEdit(permission, { environment, secretPath: folder.path, key });
+    // The raw secret API turns a write on such a path into an approval request. Apply writes directly, so it is refused.
+    if (await secretChangePolicyService.getSecretApprovalPolicy(projectId, environment, folder.path))
+      throw new BadRequestError({
+        message: `Path '${folder.path}' in '${environment}' is protected by an approval policy. Pending secret changes are not supported there.`
+      });
 
     const { encryptor } = await getCipher(projectId);
     let row: TPendingSecretChanges;
@@ -345,7 +357,10 @@ export const pendingSecretChangeServiceFactory = ({
     return toPendingChange(deleted);
   };
 
-  const apply = async ({ actor, ids }: TApplyPendingSecretChangesDTO, { actorContextService }: TApplyDeps) => {
+  const apply = async (
+    { actor, ids }: TApplyPendingSecretChangesDTO,
+    { actorContextService, secretChangePolicyService }: TApplyDeps
+  ) => {
     const uniqueIds = [...new Set(ids)];
     const rows = await pendingSecretChangeDAL.find({ $in: { id: uniqueIds } });
     const projects = await findProjectsInOrg(
@@ -370,14 +385,33 @@ export const pendingSecretChangeServiceFactory = ({
     }
     found.forEach((row) => assertRead(permissions.get(row.projectId) as ProjectPermission, row));
 
+    // The org membership check that session and identity token validation do, which the permission lookup does not.
+    const isActiveInOrg = async (actorType: ActorType, actorId: string, orgId: string, acceptAnyStatus = false) => {
+      const membership = await pendingSecretChangeDAL.orgDAL.findEffectiveOrgMembership({
+        actorType,
+        actorId,
+        orgId,
+        acceptAnyStatus
+      });
+      return Boolean(membership?.isActive);
+    };
     // Built without a sign-in method: the stager has no session here, and the org's SSO policy is a session check
-    // that permission services never apply. Null when the stager no longer exists or is of an unknown kind.
+    // that permission services never apply. Null when the stager no longer exists, is of an unknown kind, or could
+    // not sign in to this org any more (not accepted, locked, or no active org membership).
     const buildStagerContext = async (actorType: string, actorId: string | null): Promise<TActorContext | null> => {
       if (!actorId) return null;
       if (actorType === actor.principal.type && actorId === actor.principal.id) return actor;
       if (actorType === ActorType.USER) {
         const user = await pendingSecretChangeDAL.userDAL.findById(actorId);
-        if (!user) return null;
+        if (!user || !user.isAccepted) return null;
+        if (user.isLocked || (user.temporaryLockDateEnd && new Date() < user.temporaryLockDateEnd)) return null;
+        if (!(await isActiveInOrg(ActorType.USER, user.id, actor.org.id))) return null;
+        // A sub-org session also takes an active root membership, of any status.
+        if (
+          actor.org.rootOrgId !== actor.org.id &&
+          !(await isActiveInOrg(ActorType.USER, user.id, actor.org.rootOrgId, true))
+        )
+          return null;
         return actorContextService.forPrincipal({
           principal: {
             type: ActorType.USER,
@@ -390,12 +424,14 @@ export const pendingSecretChangeServiceFactory = ({
           orgId: actor.org.id
         });
       }
-      if (actorType === ActorType.IDENTITY)
+      if (actorType === ActorType.IDENTITY) {
+        if (!(await isActiveInOrg(ActorType.IDENTITY, actorId, actor.org.id))) return null;
         // The current identity name comes from its grants, so none is needed here.
         return actorContextService.forPrincipal({
           principal: { type: ActorType.IDENTITY, id: actorId, name: "", isInstanceAdmin: false },
           orgId: actor.org.id
         });
+      }
       return null;
     };
     const stagerContexts = new Map<string, Promise<TActorContext | null>>();
@@ -424,7 +460,6 @@ export const pendingSecretChangeServiceFactory = ({
       ]);
     };
 
-    // Secret change approval policies are not applied here: the bridge functions skip them and we do not use them.
     // Logged once the transaction commits, so a rolled back apply never reads as written.
     const applyLog: Parameters<typeof logApplyAs>[] = [];
     const appliedGroups = await pendingSecretChangeDAL.transaction(async (tx) => {
@@ -450,6 +485,11 @@ export const pendingSecretChangeServiceFactory = ({
         if (!folder)
           throw new NotFoundError({
             message: `Folder with path '${group.secretPath}' in environment '${environment}' not found`
+          });
+        // The bridge functions below skip approval policies, so a protected path is refused here.
+        if (await secretChangePolicyService.getSecretApprovalPolicy(projectId, environment, folder.path, tx))
+          throw new BadRequestError({
+            message: `Cannot apply '${folder.path}:${[...group.sets, ...group.deletes][0].key}' in '${environment}': the path is protected by an approval policy and pending changes are not supported there. Nothing was applied.`
           });
 
         const existing = await secretV2BridgeDAL.find(

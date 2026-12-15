@@ -157,11 +157,14 @@ export const registerPendingSecretChangeRouter = async (
     onRequest: verifyAuth([AuthMode.JWT, AuthMode.IDENTITY_ACCESS_TOKEN]),
     handler: async (req) => {
       const { projectSlug, projectId, ...body } = req.body;
-      const pendingChange = await service.create({
-        actor: req.actor,
-        projectId: await resolveProjectId(req.actor, projectSlug, projectId),
-        ...body
-      });
+      const pendingChange = await service.create(
+        {
+          actor: req.actor,
+          projectId: await resolveProjectId(req.actor, projectSlug, projectId),
+          ...body
+        },
+        { secretChangePolicyService: server.services.secretChangePolicy }
+      );
       return { pendingChange };
     }
   });
@@ -227,7 +230,10 @@ export const registerPendingSecretChangeRouter = async (
     handler: async (req) => {
       const { applied, groups } = await service.apply(
         { actor: req.actor, ids: req.body.ids },
-        { actorContextService: server.services.actorContextService }
+        {
+          actorContextService: server.services.actorContextService,
+          secretChangePolicyService: server.services.secretChangePolicy
+        }
       );
 
       // The apply is committed by now, so a failed audit log is logged instead of failing the response.
