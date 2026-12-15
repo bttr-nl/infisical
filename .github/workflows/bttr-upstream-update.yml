@@ -32,11 +32,19 @@ jobs:
                   set -euo pipefail
 
                   git remote add upstream https://github.com/Infisical/infisical.git
-                  git fetch --quiet --tags upstream
+                  # Upstream tags get their own namespace, so a tag pushed to the fork never passes for an upstream release.
+                  git fetch --quiet --no-tags upstream '+refs/tags/v0.*:refs/upstream-tags/v0.*'
 
-                  tag=$(git tag --list 'v0.*.*' | grep -v -- - | sort -V | tail -n 1)
-                  base=$(git describe --tags --abbrev=0 --match 'v0.*' --exclude '*-*' main)
-                  echo "Upstream: $tag, main is based on: $base"
+                  # Newest upstream release, optionally limited with for-each-ref flags.
+                  newest_upstream_tag() {
+                      git for-each-ref "$@" --format='%(refname:lstrip=2)' refs/upstream-tags/ |
+                          grep -E '^v0\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1
+                  }
+
+                  tag=$(newest_upstream_tag)
+                  sha=$(git rev-parse "refs/upstream-tags/$tag^{commit}")
+                  base=$(newest_upstream_tag --merged main)
+                  echo "Upstream: $tag ($sha), main is based on: $base"
                   if [ "$tag" = "$base" ] || [ "$(printf '%s\n' "$base" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
                       echo "Up to date: upstream $tag is not newer than $base."
                       exit 0
@@ -44,8 +52,14 @@ jobs:
 
                   branch="chore/upstream-$tag"
 
+                  # Anyone can open a PR from a fork with our head branch name, so only same-repository PRs of this workflow count.
+                  bot_prs() {
+                      gh pr list --state open --author app/github-actions --limit 100 --json number,headRefName,isCrossRepository,author \
+                          --jq '.[] | select((.isCrossRepository | not) and (.author.login | ltrimstr("app/") | rtrimstr("[bot]")) == "github-actions") | "\(.number) \(.headRefName)"'
+                  }
+
                   close_superseded() {
-                      gh pr list --state open --limit 100 --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"' |
+                      bot_prs |
                           while read -r number head; do
                               if [[ "$head" == chore/upstream-* && "$head" != "$branch" ]]; then
                                   gh pr close "$number" --comment "Superseded by $branch."
@@ -53,7 +67,13 @@ jobs:
                           done
                   }
 
-                  if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" != 0 ]; then
+                  # Upstream controls the file names that end up in the PR body.
+                  safe_paths() {
+                      tr -cd 'A-Za-z0-9_./@\n-'
+                  }
+
+                  open_prs=$(bot_prs)
+                  if awk -v branch="$branch" '$2 == branch { found = 1 } END { exit !found }' <<< "$open_prs"; then
                       echo "PR for $branch is already open."
                       close_superseded
                       exit 0
@@ -73,12 +93,14 @@ jobs:
                   {
                       echo "Upstream release notes: https://github.com/Infisical/infisical/releases/tag/$tag"
                       echo
+                      echo "Upstream commit: \`$sha\`"
+                      echo
                   } > "$body"
 
                   draft=()
                   conflicts=""
                   # The lease "$branch:" requires the branch to be absent on origin, checked above.
-                  if git merge --no-ff --no-edit "$tag"; then
+                  if git merge --no-ff -m "Merge upstream Infisical $tag" "$sha"; then
                       if ! push_err=$(git push --force-with-lease="$branch:" origin "$branch" 2>&1); then
                           echo "$push_err" >&2
                           # GITHUB_TOKEN cannot push commits that change .github/workflows, so fall back to a local merge.
@@ -89,7 +111,7 @@ jobs:
                           git reset --hard main
                       fi
                   else
-                      conflicts=$(git diff --name-only --diff-filter=U)
+                      conflicts=$(git diff --name-only --diff-filter=U | safe_paths)
                       git merge --abort || true
                       if [ -z "$conflicts" ]; then
                           conflicts="none: the merge failed without conflicting files, see the workflow log"
@@ -112,10 +134,10 @@ jobs:
                   \`\`\`bash
                   git remote add upstream https://github.com/Infisical/infisical.git # once
                   git fetch origin
-                  git fetch upstream tag $tag
+                  git fetch --no-tags upstream refs/tags/$tag
                   git switch $branch
                   git reset --hard origin/main
-                  git merge --no-ff $tag
+                  git merge --no-ff -m "Merge upstream Infisical $tag" $sha
                   # resolve the conflicts, then
                   git commit --no-edit
                   git push --force-with-lease origin $branch
@@ -124,7 +146,8 @@ jobs:
                   EOF
                   fi
 
-                  migrations=$(git diff --name-only --diff-filter=A "$base" "$tag" -- backend/src/db/migrations | sed 's/^/  - /')
+                  # Outside a code fence an @ would mention a user.
+                  migrations=$(git diff --name-only --diff-filter=A "refs/upstream-tags/$base" "$sha" -- backend/src/db/migrations | safe_paths | tr -d '@' | sed 's/^/  - /')
                   cat >> "$body" <<EOF
                   - [ ] Review the migrations added since $base:
                   ${migrations:-  - (none)}
