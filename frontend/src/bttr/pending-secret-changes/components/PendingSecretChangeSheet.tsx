@@ -274,6 +274,11 @@ const PendingSecretChangeForm = ({
         </SheetDescription>
       </SheetHeader>
       <div className="flex thin-scrollbar flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {/* A link can open this sheet in any project, so name the one the value goes to. */}
+        <Field>
+          <FieldLabel htmlFor="pending-change-project">Project</FieldLabel>
+          <Input id="pending-change-project" value={currentProject.name} readOnly disabled />
+        </Field>
         <Controller
           control={control}
           name="environment"
