@@ -42,6 +42,7 @@ import {
 import picomatch from "picomatch";
 import { twMerge } from "tailwind-merge";
 
+import { PendingChangesBanner } from "@app/bttr/pending-secret-changes/components/PendingChangesBanner"; // bttr: pending secret changes
 import {
   CreateHoneyTokenModal,
   DeleteHoneyTokenModal,
@@ -4423,6 +4424,8 @@ const OverviewPageContent = () => {
               </AlertTitle>
             </Alert>
           )}
+          {/* bttr: pending secret changes */}
+          <PendingChangesBanner environment={singleVisibleEnv?.slug} secretPath={secretPath} />
           {isSingleEnvView &&
             hasPathPolicies &&
             // eslint-disable-next-line no-nested-ternary

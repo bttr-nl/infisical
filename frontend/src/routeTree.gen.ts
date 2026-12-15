@@ -67,6 +67,7 @@ import { Route as MfaSessionPageRouteImport } from './pages/MfaSessionPage/route
 import { Route as v4UserPersonalSettingsPageRouteImport } from './pages/v4/user/PersonalSettingsPage/route'
 import { Route as authSignUpPageRouteImport } from './pages/auth/SignUpPage/route'
 import { Route as authLoginPageRouteImport } from './pages/auth/LoginPage/route'
+import { Route as BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectImport } from './bttr/pending-secret-changes/pages/redirects/pending-secret-change-redirect'
 import { Route as redirectsPamAccessRedirectImport } from './pages/redirects/pam-access-redirect'
 import { Route as adminLayoutImport } from './pages/admin/layout'
 import { Route as v4OrganizationSsoPageRouteImport } from './pages/v4/organization/SsoPage/route'
@@ -375,6 +376,7 @@ import { Route as v4SecretManagerIntegrationOauthCallbackPageRouteImport } from 
 import { Route as secretScanningSecretScanningDataSourceByIdPageRouteImport } from './pages/secret-scanning/SecretScanningDataSourceByIdPage/route'
 import { Route as organizationProductSettingsPageSecretsManagementProjectTemplatesRouteImport } from './pages/organization/ProductSettingsPage/SecretsManagement/project-templates/route'
 import { Route as secretManagerSettingsPageRouteImport } from './pages/secret-manager/SettingsPage/route'
+import { Route as BttrPendingSecretChangesPagesPendingSecretChangesPageRouteImport } from './bttr/pending-secret-changes/pages/PendingSecretChangesPage/route'
 import { Route as secretManagerOverviewPageRouteImport } from './pages/secret-manager/OverviewPage/route'
 import { Route as secretManagerInsightsPageRouteImport } from './pages/secret-manager/InsightsPage/route'
 import { Route as secretManagerSecretApprovalsPageRouteImport } from './pages/secret-manager/SecretApprovalsPage/route'
@@ -1024,6 +1026,15 @@ const V4OrganizationsOrgIdProjectsRoute =
     path: '/projects',
     getParentRoute: () => v4OrganizationRouteRoute,
   } as any)
+
+const BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute =
+  BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectImport.update(
+    {
+      id: '/pending-secret-changes/new',
+      path: '/pending-secret-changes/new',
+      getParentRoute: () => middlewaresInjectOrgDetailsRoute,
+    } as any,
+  )
 
 const redirectsPamAccessRedirectRoute = redirectsPamAccessRedirectImport.update(
   {
@@ -3500,6 +3511,13 @@ const secretManagerSettingsPageRouteRoute =
     getParentRoute: () => secretManagerLayoutRoute,
   } as any)
 
+const BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute =
+  BttrPendingSecretChangesPagesPendingSecretChangesPageRouteImport.update({
+    id: '/pending-changes',
+    path: '/pending-changes',
+    getParentRoute: () => secretManagerLayoutRoute,
+  } as any)
+
 const secretManagerOverviewPageRouteRoute =
   secretManagerOverviewPageRouteImport.update({
     id: '/overview',
@@ -5028,6 +5046,13 @@ declare module '@tanstack/react-router' {
       path: '/pam/access'
       fullPath: '/pam/access'
       preLoaderRoute: typeof redirectsPamAccessRedirectImport
+      parentRoute: typeof middlewaresInjectOrgDetailsImport
+    }
+    '/_authenticate/_inject-org-details/pending-secret-changes/new': {
+      id: '/_authenticate/_inject-org-details/pending-secret-changes/new'
+      path: '/pending-secret-changes/new'
+      fullPath: '/pending-secret-changes/new'
+      preLoaderRoute: typeof BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectImport
       parentRoute: typeof middlewaresInjectOrgDetailsImport
     }
     '/v4/organizations/$orgId/projects': {
@@ -7172,6 +7197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof secretManagerOverviewPageRouteImport
       parentRoute: typeof secretManagerLayoutImport
     }
+    '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/pending-changes': {
+      id: '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/pending-changes'
+      path: '/pending-changes'
+      fullPath: '/organizations/$orgId/projects/secret-management/$projectId/pending-changes'
+      preLoaderRoute: typeof BttrPendingSecretChangesPagesPendingSecretChangesPageRouteImport
+      parentRoute: typeof secretManagerLayoutImport
+    }
     '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/settings': {
       id: '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/settings'
       path: '/settings'
@@ -9035,6 +9067,7 @@ interface secretManagerLayoutRouteChildren {
   secretManagerSecretApprovalsPageRouteRoute: typeof secretManagerSecretApprovalsPageRouteRoute
   secretManagerInsightsPageRouteRoute: typeof secretManagerInsightsPageRouteRoute
   secretManagerOverviewPageRouteRoute: typeof secretManagerOverviewPageRouteRoute
+  BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute: typeof BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute
   secretManagerSettingsPageRouteRoute: typeof secretManagerSettingsPageRouteRoute
   projectAccessControlPageRouteSecretManagerRoute: typeof projectAccessControlPageRouteSecretManagerRoute
   projectAppConnectionsPageRouteSecretManagerRoute: typeof projectAppConnectionsPageRouteSecretManagerRoute
@@ -9052,6 +9085,8 @@ const secretManagerLayoutRouteChildren: secretManagerLayoutRouteChildren = {
     secretManagerSecretApprovalsPageRouteRoute,
   secretManagerInsightsPageRouteRoute: secretManagerInsightsPageRouteRoute,
   secretManagerOverviewPageRouteRoute: secretManagerOverviewPageRouteRoute,
+  BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute:
+    BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute,
   secretManagerSettingsPageRouteRoute: secretManagerSettingsPageRouteRoute,
   projectAccessControlPageRouteSecretManagerRoute:
     projectAccessControlPageRouteSecretManagerRoute,
@@ -9814,6 +9849,7 @@ interface middlewaresInjectOrgDetailsRouteChildren {
   organizationLayoutRoute: typeof organizationLayoutRouteWithChildren
   AuthenticateInjectOrgDetailsAdminRoute: typeof AuthenticateInjectOrgDetailsAdminRouteWithChildren
   redirectsPamAccessRedirectRoute: typeof redirectsPamAccessRedirectRoute
+  BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute: typeof BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute
   redirectsSettingsOauthCallbackRedirectRoute: typeof redirectsSettingsOauthCallbackRedirectRoute
   redirectsOauthCallbackRedirectRoute: typeof redirectsOauthCallbackRedirectRoute
   redirectsGithubManifestCallbackRedirectRoute: typeof redirectsGithubManifestCallbackRedirectRoute
@@ -9826,6 +9862,8 @@ const middlewaresInjectOrgDetailsRouteChildren: middlewaresInjectOrgDetailsRoute
     AuthenticateInjectOrgDetailsAdminRoute:
       AuthenticateInjectOrgDetailsAdminRouteWithChildren,
     redirectsPamAccessRedirectRoute: redirectsPamAccessRedirectRoute,
+    BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute:
+      BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute,
     redirectsSettingsOauthCallbackRedirectRoute:
       redirectsSettingsOauthCallbackRedirectRoute,
     redirectsOauthCallbackRedirectRoute: redirectsOauthCallbackRedirectRoute,
@@ -10058,6 +10096,7 @@ export interface FileRoutesByFullPath {
   '/v4/organizations/$orgId/sso': typeof v4OrganizationSsoPageRouteRoute
   '/integrations': typeof AuthenticateInjectOrgDetailsOrgLayoutIntegrationsRouteWithChildren
   '/pam/access': typeof redirectsPamAccessRedirectRoute
+  '/pending-secret-changes/new': typeof BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute
   '/v4/organizations/$orgId/projects': typeof V4OrganizationsOrgIdProjectsRouteWithChildren
   '/admin/': typeof adminGeneralPageRouteRoute
   '/v4/organizations/$orgId/app-connections': typeof v4OrganizationAppConnectionsPageRouteRoute
@@ -10358,6 +10397,7 @@ export interface FileRoutesByFullPath {
   '/organizations/$orgId/projects/secret-management/$projectId/approval': typeof secretManagerSecretApprovalsPageRouteRoute
   '/organizations/$orgId/projects/secret-management/$projectId/insights': typeof secretManagerInsightsPageRouteRoute
   '/organizations/$orgId/projects/secret-management/$projectId/overview': typeof secretManagerOverviewPageRouteRoute
+  '/organizations/$orgId/projects/secret-management/$projectId/pending-changes': typeof BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute
   '/organizations/$orgId/projects/secret-management/$projectId/settings': typeof secretManagerSettingsPageRouteRoute
   '/organizations/$orgId/projects/secret-management/product-settings/project-templates/$templateId': typeof organizationProductSettingsPageSecretsManagementProjectTemplatesRouteRoute
   '/organizations/$orgId/secret-scanning/data-sources/$type/$dataSourceId': typeof secretScanningSecretScanningDataSourceByIdPageRouteRoute
@@ -10550,6 +10590,7 @@ export interface FileRoutesByTo {
   '/v4/organizations/$orgId/sso': typeof v4OrganizationSsoPageRouteRoute
   '/integrations': typeof AuthenticateInjectOrgDetailsOrgLayoutIntegrationsRouteWithChildren
   '/pam/access': typeof redirectsPamAccessRedirectRoute
+  '/pending-secret-changes/new': typeof BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute
   '/v4/organizations/$orgId/app-connections': typeof v4OrganizationAppConnectionsPageRouteRoute
   '/v4/organizations/$orgId/cert-manager': typeof v4CertManagerIndexPageRouteRoute
   '/v4/organizations/$orgId/networking': typeof v4OrganizationNetworkingPageRouteRoute
@@ -10826,6 +10867,7 @@ export interface FileRoutesByTo {
   '/organizations/$orgId/projects/secret-management/$projectId/approval': typeof secretManagerSecretApprovalsPageRouteRoute
   '/organizations/$orgId/projects/secret-management/$projectId/insights': typeof secretManagerInsightsPageRouteRoute
   '/organizations/$orgId/projects/secret-management/$projectId/overview': typeof secretManagerOverviewPageRouteRoute
+  '/organizations/$orgId/projects/secret-management/$projectId/pending-changes': typeof BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute
   '/organizations/$orgId/projects/secret-management/$projectId/settings': typeof secretManagerSettingsPageRouteRoute
   '/organizations/$orgId/projects/secret-management/product-settings/project-templates/$templateId': typeof organizationProductSettingsPageSecretsManagementProjectTemplatesRouteRoute
   '/organizations/$orgId/secret-scanning/data-sources/$type/$dataSourceId': typeof secretScanningSecretScanningDataSourceByIdPageRouteRoute
@@ -11031,6 +11073,7 @@ export interface FileRoutesById {
   '/_authenticate/_inject-org-details/_org-layout/integrations': typeof AuthenticateInjectOrgDetailsOrgLayoutIntegrationsRouteWithChildren
   '/_authenticate/_inject-org-details/admin/_admin-layout': typeof adminLayoutRouteWithChildren
   '/_authenticate/_inject-org-details/pam/access': typeof redirectsPamAccessRedirectRoute
+  '/_authenticate/_inject-org-details/pending-secret-changes/new': typeof BttrPendingSecretChangesPagesRedirectsPendingSecretChangeRedirectRoute
   '/v4/organizations/$orgId/projects': typeof V4OrganizationsOrgIdProjectsRouteWithChildren
   '/_authenticate/_inject-org-details/admin/_admin-layout/': typeof adminGeneralPageRouteRoute
   '/v4/organizations/$orgId/app-connections/': typeof v4OrganizationAppConnectionsPageRouteRoute
@@ -11337,6 +11380,7 @@ export interface FileRoutesById {
   '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/approval': typeof secretManagerSecretApprovalsPageRouteRoute
   '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/insights': typeof secretManagerInsightsPageRouteRoute
   '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/overview': typeof secretManagerOverviewPageRouteRoute
+  '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/pending-changes': typeof BttrPendingSecretChangesPagesPendingSecretChangesPageRouteRoute
   '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/settings': typeof secretManagerSettingsPageRouteRoute
   '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/product-settings/project-templates/$templateId': typeof organizationProductSettingsPageSecretsManagementProjectTemplatesRouteRoute
   '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/secret-scanning/_secret-scanning-layout/data-sources/$type/$dataSourceId': typeof secretScanningSecretScanningDataSourceByIdPageRouteRoute
@@ -11538,6 +11582,7 @@ export interface FileRouteTypes {
     | '/v4/organizations/$orgId/sso'
     | '/integrations'
     | '/pam/access'
+    | '/pending-secret-changes/new'
     | '/v4/organizations/$orgId/projects'
     | '/admin/'
     | '/v4/organizations/$orgId/app-connections'
@@ -11838,6 +11883,7 @@ export interface FileRouteTypes {
     | '/organizations/$orgId/projects/secret-management/$projectId/approval'
     | '/organizations/$orgId/projects/secret-management/$projectId/insights'
     | '/organizations/$orgId/projects/secret-management/$projectId/overview'
+    | '/organizations/$orgId/projects/secret-management/$projectId/pending-changes'
     | '/organizations/$orgId/projects/secret-management/$projectId/settings'
     | '/organizations/$orgId/projects/secret-management/product-settings/project-templates/$templateId'
     | '/organizations/$orgId/secret-scanning/data-sources/$type/$dataSourceId'
@@ -12029,6 +12075,7 @@ export interface FileRouteTypes {
     | '/v4/organizations/$orgId/sso'
     | '/integrations'
     | '/pam/access'
+    | '/pending-secret-changes/new'
     | '/v4/organizations/$orgId/app-connections'
     | '/v4/organizations/$orgId/cert-manager'
     | '/v4/organizations/$orgId/networking'
@@ -12305,6 +12352,7 @@ export interface FileRouteTypes {
     | '/organizations/$orgId/projects/secret-management/$projectId/approval'
     | '/organizations/$orgId/projects/secret-management/$projectId/insights'
     | '/organizations/$orgId/projects/secret-management/$projectId/overview'
+    | '/organizations/$orgId/projects/secret-management/$projectId/pending-changes'
     | '/organizations/$orgId/projects/secret-management/$projectId/settings'
     | '/organizations/$orgId/projects/secret-management/product-settings/project-templates/$templateId'
     | '/organizations/$orgId/secret-scanning/data-sources/$type/$dataSourceId'
@@ -12508,6 +12556,7 @@ export interface FileRouteTypes {
     | '/_authenticate/_inject-org-details/_org-layout/integrations'
     | '/_authenticate/_inject-org-details/admin/_admin-layout'
     | '/_authenticate/_inject-org-details/pam/access'
+    | '/_authenticate/_inject-org-details/pending-secret-changes/new'
     | '/v4/organizations/$orgId/projects'
     | '/_authenticate/_inject-org-details/admin/_admin-layout/'
     | '/v4/organizations/$orgId/app-connections/'
@@ -12814,6 +12863,7 @@ export interface FileRouteTypes {
     | '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/approval'
     | '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/insights'
     | '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/overview'
+    | '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/pending-changes'
     | '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/settings'
     | '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/product-settings/project-templates/$templateId'
     | '/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/secret-scanning/_secret-scanning-layout/data-sources/$type/$dataSourceId'
@@ -13118,6 +13168,7 @@ export const routeTree = rootRoute
         "/_authenticate/_inject-org-details/_org-layout",
         "/_authenticate/_inject-org-details/admin",
         "/_authenticate/_inject-org-details/pam/access",
+        "/_authenticate/_inject-org-details/pending-secret-changes/new",
         "/_authenticate/_inject-org-details/organization/settings/oauth/callback",
         "/_authenticate/_inject-org-details/organization/app-connections/$appConnection/oauth/callback",
         "/_authenticate/_inject-org-details/organization/app-connections/github/manifest/callback",
@@ -13579,6 +13630,10 @@ export const routeTree = rootRoute
     },
     "/_authenticate/_inject-org-details/pam/access": {
       "filePath": "redirects/pam-access-redirect.tsx",
+      "parent": "/_authenticate/_inject-org-details"
+    },
+    "/_authenticate/_inject-org-details/pending-secret-changes/new": {
+      "filePath": "../bttr/pending-secret-changes/pages/redirects/pending-secret-change-redirect.tsx",
       "parent": "/_authenticate/_inject-org-details"
     },
     "/v4/organizations/$orgId/projects": {
@@ -15009,6 +15064,7 @@ export const routeTree = rootRoute
         "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/approval",
         "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/insights",
         "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/overview",
+        "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/pending-changes",
         "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/settings",
         "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/access-management",
         "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/app-connections",
@@ -15103,6 +15159,10 @@ export const routeTree = rootRoute
     },
     "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/overview": {
       "filePath": "secret-manager/OverviewPage/route.tsx",
+      "parent": "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout"
+    },
+    "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/pending-changes": {
+      "filePath": "../bttr/pending-secret-changes/pages/PendingSecretChangesPage/route.tsx",
       "parent": "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout"
     },
     "/_authenticate/_inject-org-details/_org-layout/organizations/$orgId/projects/secret-management/$projectId/_secret-manager-layout/settings": {

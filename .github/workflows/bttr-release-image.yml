@@ -1,0 +1,98 @@
+name: bttr release image
+
+on:
+    push:
+        tags:
+            - "v*-bttr.*"
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: Existing tag to build, for example v0.167.23-bttr.1
+                required: true
+
+permissions: {}
+
+concurrency:
+    group: bttr-release-image
+    cancel-in-progress: false
+
+jobs:
+    image:
+        name: Build and push to GHCR
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        env:
+            TAG: ${{ inputs.tag || github.ref_name }}
+        steps:
+            - name: Validate the tag
+              run: |
+                  set -euo pipefail
+                  if ! [[ "$TAG" =~ ^v0\.[0-9]+\.[0-9]+-bttr\.[0-9]+$ ]]; then
+                      echo "::error::Tag '$TAG' does not match v0.X.Y-bttr.N."
+                      exit 1
+                  fi
+
+            - name: Checkout
+              uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4 Nov 14, 2025
+              with:
+                  ref: refs/tags/${{ env.TAG }}
+                  fetch-depth: 0 # all tags, to decide on :latest
+                  persist-credentials: false
+
+            # A release tag on a commit outside main would publish code that was never merged.
+            - name: Require the commit to be on main
+              run: |
+                  set -euo pipefail
+                  git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+                  if ! git merge-base --is-ancestor HEAD origin/main; then
+                      echo "::error::Tag '$TAG' points to a commit that is not on main."
+                      exit 1
+                  fi
+
+            - name: Read pinned versions and commit
+              run: |
+                  set -euo pipefail
+                  grep -E '^INFISICAL_CLI_VERSION=' build-versions.env >> "$GITHUB_ENV"
+                  echo "COMMIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+            # Rebuilding an older tag must not move :latest back.
+            - name: Decide on the latest tag
+              id: latest
+              run: |
+                  set -euo pipefail
+                  highest=$(git tag --list 'v*-bttr.*' | sort -V | tail -n 1)
+                  echo "Highest bttr tag: $highest"
+                  if [ "$highest" = "$TAG" ]; then
+                      echo "tag=ghcr.io/bttr-nl/infisical:latest" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "tag=" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Set up Docker Buildx
+              uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+            - name: Login to GHCR
+              uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            # Same build args as upstream's release, minus the PostHog key and Contentful secrets we do not have.
+            - name: Build and push
+              uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+              with:
+                  context: .
+                  file: Dockerfile.standalone-infisical
+                  platforms: linux/amd64
+                  push: true
+                  tags: |
+                      ghcr.io/bttr-nl/infisical:${{ env.TAG }}
+                      ${{ steps.latest.outputs.tag }}
+                  build-args: |
+                      INFISICAL_CLI_VERSION=${{ env.INFISICAL_CLI_VERSION }}
+                      INFISICAL_PLATFORM_VERSION=${{ env.TAG }}
+                      DD_GIT_REPOSITORY_URL=${{ github.server_url }}/${{ github.repository }}
+                      DD_GIT_COMMIT_SHA=${{ env.COMMIT_SHA }}

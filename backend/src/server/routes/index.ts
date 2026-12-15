@@ -3,6 +3,9 @@ import type { FastifyCookieOptions } from "@fastify/cookie";
 import cookie from "@fastify/cookie";
 import { Knex } from "knex";
 
+import { pendingSecretChangeDALFactory } from "@app/bttr/pending-secret-change/pending-secret-change-dal";
+import { registerPendingSecretChangeRouter } from "@app/bttr/pending-secret-change/pending-secret-change-router";
+import { pendingSecretChangeServiceFactory } from "@app/bttr/pending-secret-change/pending-secret-change-service";
 import { TDomains } from "@app/domains/domains";
 import { secretAccessApprovalPolicyDALFactory } from "@app/ee/services/access-approval-policy/access-approval-policy-dal";
 import { secretAccessApprovalPolicyServiceFactory } from "@app/ee/services/access-approval-policy/access-approval-policy-service";
@@ -5516,6 +5519,21 @@ export const registerRoutes = async (
     instanceConfigService,
     domains,
     isApiRunModeEnabled: envConfig.isApiRunModeEnabled
+  });
+
+  // bttr: pending secret changes
+  await server.register(registerPendingSecretChangeRouter, {
+    prefix: "/api/v1/pending-secret-changes",
+    service: pendingSecretChangeServiceFactory({
+      pendingSecretChangeDAL: pendingSecretChangeDALFactory(db),
+      secretsPermissionService,
+      kmsDataKeyService,
+      projectDAL,
+      folderDAL,
+      secretV2BridgeDAL,
+      secretV2BridgeService,
+      secretQueueService
+    })
   });
 
   server.addHook("onClose", async () => {
